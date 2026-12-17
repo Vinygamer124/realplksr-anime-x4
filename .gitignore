@@ -1,0 +1,10 @@
+data/
+data_parts/
+state/
+cache/
+report/
+out/
+__pycache__/
+*.pt
+*.pth
+*.onnx

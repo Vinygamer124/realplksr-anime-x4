@@ -1,0 +1,76 @@
+name: "1 · Setup"
+on:
+  workflow_dispatch:
+    inputs:
+      model_size:
+        description: "Kích thước RealPLKSR (CPU runner nên dùng small)"
+        type: choice
+        options: [small, medium, large]
+        default: small
+      dataset_repo:
+        description: "Dataset Hugging Face chứa ảnh anime chất lượng cao (hãy tự kiểm tra nội dung/giấy phép)"
+        type: string
+        default: "nyanko7/danbooru2023"
+      allow_patterns:
+        description: "File cần tải, phân tách bằng dấu phẩy"
+        type: string
+        default: "original/data-0000.tar"
+      max_images:
+        description: "Số ảnh train tối đa (mỗi ảnh = 1 crop 512x512)"
+        type: number
+        default: 2500
+      reset:
+        description: "Xoá model/checkpoint/lịch sử cũ và bắt đầu lại"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: train-state
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  HF_TOKEN: ${{ secrets.HF_TOKEN }}
+  TORCH_INDEX: ${{ vars.TORCH_INDEX }}
+jobs:
+  setup:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+      - uses: actions/cache@v4
+        with:
+          path: |
+            cache
+            ~/.cache/torch
+          key: weights-v1
+      - name: Tải & kiểm tra baseline Real-ESRGAN anime 6B
+        run: python -m src.baseline --download
+      - name: Tải dataset, lọc, cắt crop, đóng gói
+        run: |
+          python -m src.setup_data --repo "${{ inputs.dataset_repo }}" \
+            --patterns "${{ inputs.allow_patterns }}" --max-images ${{ inputs.max_images }}
+          df -h . | tail -1
+      - name: Đẩy dataset lên Release "data"
+        run: |
+          gh release delete data --cleanup-tag -y 2>/dev/null || true
+          gh release create data --prerelease --title "Dataset" --notes "Tự sinh bởi workflow Setup"
+          gh release upload data data_parts/* --clobber
+      - name: Khởi tạo state (model)
+        run: |
+          if [ "${{ inputs.reset }}" = "true" ] || ! gh release view state >/dev/null 2>&1; then
+            python -m src.init_state --size "${{ inputs.model_size }}"
+            gh release delete state --cleanup-tag -y 2>/dev/null || true
+            gh release create state --prerelease --title "Model state" --notes "Checkpoint/lịch sử huấn luyện (tự sinh)"
+            gh release upload state state/config.json state/history.json --clobber
+          else
+            echo "Giữ nguyên state cũ (reset=false)"
+          fi
+      - name: Tóm tắt
+        run: |
+          {
+            echo "## ✅ Setup xong"
+            echo '```json'; cat data_parts/manifest.json; echo '```'
+            echo "Tiếp theo: chạy workflow **2 · Automatic Training**."
+          } >> "$GITHUB_STEP_SUMMARY"

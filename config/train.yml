@@ -1,0 +1,28 @@
+# ---- Điều kiện huấn luyện (chỉnh thoải mái, commit là có hiệu lực ở đợt kế tiếp) ----
+patch_cpu: 96          # HR patch khi chạy CPU (chia hết cho 4)
+batch_cpu: 12
+patch_gpu: 192
+batch_gpu: 16
+lr: 2.0e-4             # LR đỉnh của đợt 1
+round_lr_decay: 0.85   # mỗi đợt kế tiếp LR đỉnh nhân 0.85
+lr_floor: 2.0e-5
+lr_min_ratio: 0.05     # cuối mỗi đợt LR giảm về 5% đỉnh (cosine theo THỜI GIAN)
+warmup_steps: 300
+weight_decay: 0.0
+grad_clip: 1.0
+ema_decay: 0.999
+num_workers: 3
+save_every_min: 5
+loss:                  # trọng số các loss
+  charbonnier: 1.0
+  edge: 0.3            # khớp biên (Sobel) -> nét mảnh sắc
+  fft: 0.05            # khớp phổ tần số cao -> chống mờ
+  perceptual: 0.1      # VGG19 relu3_4
+  gan: 0.02            # PatchGAN, chỉ bật từ gan_start_round
+gan_start_round: 3
+degradation:           # mô phỏng ảnh AI/ảnh nén xấu (2 bậc, kiểu Real-ESRGAN)
+  second_order_prob: 0.8
+  blur_sigma: [0.2, 3.0]
+  noise_sigma: [1, 20]
+  jpeg_q: [30, 95]
+  resize_range: [0.5, 1.5]

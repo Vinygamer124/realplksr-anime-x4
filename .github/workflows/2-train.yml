@@ -1,0 +1,79 @@
+name: "2 · Automatic Training"
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Số phút huấn luyện mỗi đợt (30–320)"
+        type: number
+        default: 300
+        required: true
+      auto_continue:
+        description: "Tự tạo workflow mới huấn luyện tiếp cho đến khi vượt Real-ESRGAN, rồi tự xuất ONNX"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: train-state
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  TORCH_INDEX: ${{ vars.TORCH_INDEX }}
+jobs:
+  train:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 360
+    steps:
+      - name: Kiểm tra số phút
+        run: |
+          M=${{ inputs.minutes }}
+          if [ "$M" -lt 30 ] || [ "$M" -gt 320 ]; then echo "::error::minutes phải trong khoảng 30–320"; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+      - uses: actions/cache@v4
+        with:
+          path: |
+            cache
+            ~/.cache/torch
+          key: weights-v1
+      - name: Tải dataset + state
+        run: |
+          mkdir -p data_dl data state
+          gh release download data -p 'data-*.tar' -D data_dl --clobber
+          for t in data_dl/*.tar; do tar -xf "$t" -C data; done; rm -rf data_dl
+          gh release download state -D state --clobber
+          ls state; echo "train: $(ls data/train | wc -l) | val: $(ls data/val | wc -l)"
+      - name: Huấn luyện
+        id: train
+        run: python -m src.train --minutes ${{ inputs.minutes }}
+      - name: Báo cáo (50 ảnh vs Real-ESRGAN anime)
+        id: ev
+        run: python -m src.evaluate
+      - name: Lưu state lên Release
+        if: always() && steps.train.outcome == 'success'
+        run: gh release upload state state/*.pt state/*.pth state/*.json --clobber
+      - name: Báo cáo -> Summary
+        if: always() && steps.ev.outcome == 'success'
+        run: cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ github.run_number }}
+          path: |
+            report/
+            pip-freeze.txt
+          if-no-files-found: ignore
+      - name: Nối đợt tiếp theo / xuất ONNX
+        if: steps.ev.outcome == 'success'
+        run: |
+          REF="${{ github.ref_name }}"
+          if [ "${{ steps.ev.outputs.finished }}" = "true" ]; then
+            echo "Dừng: ${{ steps.ev.outputs.reason }} -> xuất ONNX"
+            gh workflow run 4-export-onnx.yml --ref "$REF" -f weights=best
+          elif [ "${{ inputs.auto_continue }}" = "true" ]; then
+            echo "Chưa vượt -> tạo workflow huấn luyện đợt kế tiếp"
+            gh workflow run 2-train.yml --ref "$REF" -f minutes=${{ inputs.minutes }} -f auto_continue=true
+          else
+            echo "auto_continue=false -> dừng sau 1 đợt"
+          fi

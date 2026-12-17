@@ -1,0 +1,19 @@
+name: setup-env
+description: Cài Python + thư viện đã ghim phiên bản, kiểm tra môi trường
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: pip
+        cache-dependency-path: requirements.txt
+    - shell: bash
+      run: |
+        python -m pip install --upgrade pip==24.2
+        # Mặc định PyTorch CPU. Runner GPU: đặt Repository variable TORCH_INDEX
+        # (vd https://download.pytorch.org/whl/cu121). Vẫn là torch==2.4.1.
+        INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cpu}"
+        pip install --index-url "$INDEX" --extra-index-url https://pypi.org/simple -r requirements.txt
+        python scripts/check_env.py
+        pip freeze > pip-freeze.txt

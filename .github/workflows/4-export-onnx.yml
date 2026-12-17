@@ -1,0 +1,40 @@
+name: "4 · Export ONNX"
+# Chạy tay bất cứ lúc nào để xuất sớm; workflow 2 cũng tự gọi khi model đã vượt trội.
+on:
+  workflow_dispatch:
+    inputs:
+      weights:
+        description: "best = đợt tốt nhất theo báo cáo · latest = EMA mới nhất"
+        type: choice
+        options: [best, latest]
+        default: best
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  TORCH_INDEX: ${{ vars.TORCH_INDEX }}
+jobs:
+  export:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+      - name: Tải trọng số
+        run: |
+          mkdir -p state
+          gh release download state -p config.json -p history.json -p best_ema.pth -p latest.pt -D state --clobber || \
+          gh release download state -p config.json -p latest.pt -D state --clobber
+      - name: Xuất & kiểm tra ONNX (kích thước động)
+        run: python -m src.export_onnx --weights ${{ inputs.weights }}
+      - name: Đăng lên Release "onnx"
+        run: |
+          gh release view onnx >/dev/null 2>&1 || gh release create onnx --title "ONNX model" --notes "RealPLKSR anime x4 (input NCHW float32 0-1, output x4)"
+          gh release upload onnx out/RealPLKSR_anime_x4.onnx --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RealPLKSR_anime_x4.onnx
+          path: out/RealPLKSR_anime_x4.onnx
+      - run: |
+          echo "## ✅ Đã xuất ONNX (weights=${{ inputs.weights }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tải ở tab **Releases → onnx** hoặc Artifacts." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,66 @@
+name: "3 · Test Model (use image)"
+on:
+  workflow_dispatch:
+    inputs:
+      image_path:
+        description: "Ảnh trong repo (vd test_images/anh.png)"
+        type: string
+        default: "test_images/input.png"
+      image_url:
+        description: "Hoặc link ảnh trực tiếp (ưu tiên hơn image_path nếu điền)"
+        type: string
+        default: ""
+      weights:
+        description: "Trọng số dùng để test"
+        type: choice
+        options: [best, latest]
+        default: best
+      tile:
+        description: "Kích thước ô xử lý (pixel LR) — giảm nếu thiếu RAM"
+        type: number
+        default: 256
+      compare_baseline:
+        description: "So sánh với Real-ESRGAN anime 6B và Bicubic"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  TORCH_INDEX: ${{ vars.TORCH_INDEX }}
+jobs:
+  test:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+      - uses: actions/cache@v4
+        with:
+          path: |
+            cache
+            ~/.cache/torch
+          key: weights-v1
+      - name: Tải trọng số
+        run: |
+          mkdir -p state
+          if [ "${{ inputs.weights }}" = "best" ]; then
+            gh release download state -p config.json -p best_ema.pth -D state --clobber
+          else
+            gh release download state -p config.json -p latest.pt -D state --clobber
+          fi
+      - name: Lấy ảnh đầu vào
+        id: img
+        run: |
+          if [ -n "${{ inputs.image_url }}" ]; then
+            curl -fL --max-filesize 50000000 -o input_image "${{ inputs.image_url }}"
+            echo "path=input_image" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=${{ inputs.image_path }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upscale x4
+        run: python -m src.test_image --image "${{ steps.img.outputs.path }}" --weights ${{ inputs.weights }} --tile ${{ inputs.tile }} --compare ${{ inputs.compare_baseline }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upscaled-x4
+          path: out/

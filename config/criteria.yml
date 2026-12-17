@@ -1,0 +1,12 @@
+# ---- Điều kiện "vượt trội hơn Real-ESRGAN anime" để dừng và xuất ONNX ----
+val_images: 50
+seed: 1234
+margins:               # trung bình phải hơn baseline ít nhất
+  psnr_db: 0.10
+  ssim: 0.002
+  perceptual_rel: 0.02 # thấp hơn >= 2%
+  edge_rel: 0.02
+  sharp_rel: 0.0       # |tỉ lệ độ sắc - 1| không tệ hơn baseline
+win_rate: 0.6          # % ảnh mà model thắng baseline, áp cho psnr/ssim/perceptual/edge
+consecutive_passes: 2  # phải đạt liên tiếp N đợt cho chắc
+max_rounds: 24         # chặn vòng lặp vô hạn: hết số đợt vẫn xuất ONNX (kèm cảnh báo)
