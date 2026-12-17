@@ -55,7 +55,12 @@ jobs:
         run: python -m src.evaluate
       - name: Lưu state lên Release
         if: always() && steps.train.outcome == 'success'
-        run: gh release upload state state/*.pt state/*.pth state/*.json --clobber
+        run: |
+          shopt -s nullglob
+          files=(state/*.pt state/*.pth state/*.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "::warning::Không có file nào trong state/ để tải lên"; exit 0; fi
+          printf 'Tải lên: %s\n' "${files[@]}"
+          gh release upload state "${files[@]}" --clobber
       - name: Báo cáo -> Summary
         if: always() && steps.ev.outcome == 'success'
         run: cat report/report.md >> "$GITHUB_STEP_SUMMARY"
