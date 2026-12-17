@@ -10,3 +10,4 @@ margins:               # trung bình phải hơn baseline ít nhất
 win_rate: 0.6          # % ảnh mà model thắng baseline, áp cho psnr/ssim/perceptual/edge
 consecutive_passes: 2  # phải đạt liên tiếp N đợt cho chắc
 max_rounds: 24         # chặn vòng lặp vô hạn: hết số đợt vẫn xuất ONNX (kèm cảnh báo)
+require_mobile_budget: true   # đợt chỉ 'đạt' khi cũng đạt ngân sách điện thoại (config/mobile.yml)

@@ -27,6 +27,11 @@ jobs:
           gh release download state -p config.json -p latest.pt -D state --clobber
       - name: Xuất & kiểm tra ONNX (kích thước động)
         run: python -m src.export_onnx --weights ${{ inputs.weights }}
+      - name: Hiệu năng trên phần cứng yếu
+        continue-on-error: true
+        run: |
+          python -m src.benchmark --source ${{ inputs.weights }} --out out/bench
+          cat out/bench/mobile.md >> "$GITHUB_STEP_SUMMARY"
       - name: Đăng lên Release "onnx"
         run: |
           gh release view onnx >/dev/null 2>&1 || gh release create onnx --title "ONNX model" --notes "RealPLKSR anime x4 (input NCHW float32 0-1, output x4)"

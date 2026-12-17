@@ -2,12 +2,13 @@
 
 Mô hình upscale x4 cho ảnh anime/ảnh AI, kiến trúc **RealPLKSR** (partial large-kernel + SLKA), huấn luyện hoàn toàn bằng GitHub Actions, tự nối đợt cho đến khi **vượt trội** `RealESRGAN_x4plus_anime_6B`, rồi tự xuất ONNX.
 
-## 4 workflow
+## 4 workflow chính + 1 workflow test điện thoại
 | # | Workflow | Việc làm |
 |---|---|---|
 | 1 | **Setup** | Tải dataset anime chất lượng cao (Hugging Face), lọc mờ/trùng, cắt crop 512², đẩy lên Release `data`; khởi tạo model (small/medium/large) |
 | 2 | **Automatic Training** | Nhập **30–320 phút**. Huấn luyện đúng thời gian đó → lấy **50 ảnh val** làm xấu → upscale → so với Real-ESRGAN anime → báo cáo (Summary + artifact). Chưa vượt thì **tự tạo workflow mới** huấn luyện tiếp; đạt thì dừng và gọi workflow 4 |
 | 3 | **Test Model** | Upscale 1 ảnh (đường dẫn trong `test_images/` hoặc URL), kèm so sánh với Real-ESRGAN và Bicubic |
+| 5 | **Mobile Benchmark** | Đo tham số, GMACs, dung lượng ONNX, độ trễ 1/N luồng, **tốc độ so với Real-ESRGAN 6B**, RAM kích hoạt và **tile gợi ý** cho điện thoại. Chạy với `source=random` để chọn size TRƯỚC khi train |
 | 4 | **Export ONNX** | Xuất ONNX (kích thước động, opset 17), kiểm tra khớp PyTorch, đăng lên Release `onnx`. Chạy tay bất kỳ lúc nào để xuất sớm |
 
 ## Cách dùng
@@ -15,6 +16,12 @@ Mô hình upscale x4 cho ảnh anime/ảnh AI, kiến trúc **RealPLKSR** (parti
 2. (Tuỳ chọn) Secret `HF_TOKEN` nếu dataset cần đăng nhập.
 3. Chạy **1 · Setup** → **2 · Automatic Training** (để `auto_continue` bật).
 4. Theo dõi báo cáo từng đợt ở tab Actions → Summary. Muốn lấy model sớm: chạy **4 · Export ONNX** (`weights=best`).
+
+## Tinh chỉnh cho phần cứng giới hạn (`config/mobile.yml`)
+- **Setup** tự đo size đã chọn và **dừng ngay** nếu vượt ngân sách (tham số, GMACs, dung lượng fp16, tốc độ so với baseline). Có 4 size: `tiny` < `small` < `medium` < `large`; mặc định ngân sách chỉ cho `tiny`/`small`.
+- **Mỗi đợt train** chạy benchmark và đưa kết quả vào báo cáo; `require_mobile_budget: true` nghĩa là đợt chỉ "đạt" khi vừa vượt chất lượng vừa đạt ngân sách.
+- **Export ONNX** kèm bảng hiệu năng.
+- Độ trễ tuyệt đối đo trên runner CI chỉ để tham khảo (cảnh báo, không chặn); điều kiện chặn dựa trên tỉ lệ so với baseline vì ổn định hơn. Muốn số thật: chạy file ONNX trên máy điện thoại, dùng tile gợi ý trong báo cáo.
 
 ## Chống xung đột PyTorch
 `requirements.txt` ghim cứng `torch==2.4.1`, `torchvision==0.19.1`, `numpy==1.26.4`, ... ; `scripts/check_env.py` dừng ngay với thông báo rõ nếu lệch phiên bản. Muốn nâng cấp thì sửa đồng loạt trong `requirements.txt`. Checkpoint chỉ lưu `state_dict` nên đổi phiên bản vẫn nạp được.

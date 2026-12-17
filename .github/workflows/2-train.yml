@@ -47,6 +47,9 @@ jobs:
       - name: Huấn luyện
         id: train
         run: python -m src.train --minutes ${{ inputs.minutes }}
+      - name: Test hiệu năng phần cứng yếu (điện thoại)
+        continue-on-error: true
+        run: python -m src.benchmark --source latest --out report
       - name: Báo cáo (50 ảnh vs Real-ESRGAN anime)
         id: ev
         run: python -m src.evaluate

@@ -1,0 +1,45 @@
+name: "5 · Mobile Benchmark"
+# Chạy TRƯỚC Setup để chọn size hợp phần cứng (source=random), hoặc sau khi train để đo model thật.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "random = đo kiến trúc chưa train · best/latest = model đã huấn luyện"
+        type: choice
+        options: [random, best, latest]
+        default: random
+      model_size:
+        description: "Size để đo khi source=random"
+        type: choice
+        options: [tiny, small, medium, large]
+        default: small
+      threads:
+        description: "Số luồng CPU mô phỏng (điện thoại thường 4)"
+        type: number
+        default: 4
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  TORCH_INDEX: ${{ vars.TORCH_INDEX }}
+jobs:
+  bench:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+      - name: Tải trọng số (nếu cần)
+        if: inputs.source != 'random'
+        run: |
+          mkdir -p state
+          gh release download state -p config.json -p best_ema.pth -p latest.pt -D state --clobber || \
+          gh release download state -p config.json -p latest.pt -D state --clobber
+      - name: Đo hiệu năng
+        run: |
+          python -m src.benchmark --source ${{ inputs.source }} --size ${{ inputs.model_size }} --threads ${{ inputs.threads }} --out report
+          cat report/mobile.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-benchmark
+          path: report/

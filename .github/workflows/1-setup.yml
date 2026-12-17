@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       model_size:
-        description: "Kích thước RealPLKSR (CPU runner nên dùng small)"
+        description: "Kích thước RealPLKSR (cho điện thoại: tiny/small)"
         type: choice
-        options: [small, medium, large]
+        options: [tiny, small, medium, large]
         default: small
       dataset_repo:
         description: "Dataset Hugging Face chứa ảnh anime chất lượng cao (hãy tự kiểm tra nội dung/giấy phép)"
@@ -19,6 +19,10 @@ on:
         description: "Số ảnh train tối đa (mỗi ảnh = 1 crop 512x512)"
         type: number
         default: 2500
+      skip_mobile_check:
+        description: "Bỏ qua kiểm tra ngân sách điện thoại (không khuyến nghị)"
+        type: boolean
+        default: false
       reset:
         description: "Xoá model/checkpoint/lịch sử cũ và bắt đầu lại"
         type: boolean
@@ -45,6 +49,11 @@ jobs:
             cache
             ~/.cache/torch
           key: weights-v1
+      - name: Cổng phần cứng yếu — size này có vừa điện thoại không?
+        if: ${{ !inputs.skip_mobile_check }}
+        run: |
+          python -m src.benchmark --source random --size "${{ inputs.model_size }}" --out report --strict
+          cat report/mobile.md >> "$GITHUB_STEP_SUMMARY"
       - name: Tải & kiểm tra baseline Real-ESRGAN anime 6B
         run: python -m src.baseline --download
       - name: Tải dataset, lọc, cắt crop, đóng gói

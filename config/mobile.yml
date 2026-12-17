@@ -1,0 +1,11 @@
+# ---- Ngân sách cho điện thoại / phần cứng giới hạn ----
+input_lr: 128          # ảnh LR 128x128 -> HR 512x512 (đo MACs & độ trễ ở kích thước này)
+threads: 4             # mô phỏng 4 nhân CPU (nhân lớn của điện thoại)
+runs: 10               # số lần đo độ trễ (lấy trung vị)
+budget:                # CHẶN (gating): vượt là không đạt
+  max_params_m: 1.5            # triệu tham số
+  max_gmacs: 15.0              # GMACs ở input_lr x input_lr
+  max_fp16_mb: 4.0             # dung lượng ONNX nếu lưu fp16 (ước tính = fp32/2)
+  min_speedup_vs_baseline: 3.0 # nhanh hơn Real-ESRGAN 6B ít nhất N lần (cùng số luồng) — tỉ lệ ổn định hơn ms tuyệt đối
+warn_ms_runner: 400            # CHỈ CẢNH BÁO: ms tuyệt đối trên runner (runner CI ≠ điện thoại, nhiễu)
+activation_budget_mb: 200      # RAM kích hoạt tối đa khi suy luận -> gợi ý kích thước tile

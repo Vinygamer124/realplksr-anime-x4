@@ -83,6 +83,9 @@ def main():
         "sharp": abs(o["sharp"] - 1) <= abs(b["sharp"] - 1) * (1 - mg["sharp_rel"]),
     }
     wchecks = {f"win_{m}": wins[m] >= crit["win_rate"] for m in wins}
+    mob = load_json(f"{a.out}/mobile.json")
+    mobile_ok = True if (mob is None or not crit.get("require_mobile_budget", True)) else bool(mob["ok"])
+    wchecks["mobile_budget"] = mobile_ok
     passed = all(checks.values()) and all(wchecks.values())
     rel = [(o["psnr"] - b["psnr"]) / 5, (o["ssim"] - b["ssim"]) / 0.05,
            (b["perceptual"] - o["perceptual"]) / b["perceptual"], (b["edge"] - o["edge"]) / b["edge"],
@@ -118,6 +121,8 @@ def main():
     L += ["", "## Lịch sử các đợt", "| Đợt | Score | PSNR | SSIM | Percep | Đạt |", "|---|---|---|---|---|---|"]
     for h in hist[-10:]:
         L.append(f"| {h['round']} | {h['score']:.2f} | {h['ours']['psnr']:.2f} | {h['ours']['ssim']:.4f} | {h['ours']['perceptual']:.4f} | {ok(h['passed'])} |")
+    if os.path.exists(f"{a.out}/mobile.md"):
+        L += ["", open(f"{a.out}/mobile.md", encoding="utf-8").read()]
     L += ["", "Ảnh mẫu (artifact `sample_*.jpg`): Bicubic | Real-ESRGAN anime | Model của bạn | Gốc (HR)"]
     if finished: L += ["", f"**Dừng huấn luyện & xuất ONNX — {reason}.**"]
     md = "\n".join(L)

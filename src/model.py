@@ -2,6 +2,7 @@
 import torch, torch.nn as nn, torch.nn.functional as F
 
 SIZES = {
+    "tiny":   dict(dim=32, depth=6,  kernel=11, split=0.25),
     "small":  dict(dim=48, depth=8,  kernel=13, split=0.25),
     "medium": dict(dim=64, depth=12, kernel=17, split=0.25),
     "large":  dict(dim=96, depth=16, kernel=17, split=0.25),
